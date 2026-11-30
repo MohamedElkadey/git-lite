@@ -14,7 +14,7 @@ static ini::IniFile configFile;
 bool config::init(const string &configPath){
     g_configPath = fs::path(configPath);
     file fl;
-    return fl.checkExistOrCreate(configPath);
+    return fl.checkExistOrCreate(configPath) && setConfig("private" ,"root" ,g_configPath.parent_path().parent_path().string() );
 }
  
 
@@ -55,6 +55,7 @@ bool config::setmultiValues(vector<string[3]> CKV ){
     }
     return false;   
 }
+
 bool config::deletePrameter(string cluster , string prameter){
     try
     {

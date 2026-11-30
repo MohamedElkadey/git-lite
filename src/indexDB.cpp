@@ -23,23 +23,50 @@ bool indexDB::setindexDB(){
 bool indexDB::clearIndexDB(){
     return fl.clearFile(getIndexPaht());
 }
-
-bool indexDB::insertFile(string hash,string path ){
-    if(!is_open())
+bool indexDB::addFile(string hash ,string path){
+    try
+    {
+        path = path_utils::stripMasterPrefix(path);
+        if(this->mem.find(hash) == this->mem.end() && this->mem[hash] == path){
+            return true;
+        }
+        this->mem[hash] = path;
+        return true;
+    }
+    catch(const std::exception& e)
+    {
+        std::cerr << e.what() << '\n';
         return false;
+    }
     
+}
+bool indexDB::insertFile() {
+
+    if (!is_open())
+        return false;
+
     sqlite3_stmt* stmt = nullptr;
 
     if (sqlite3_prepare_v2(dbIndex, insertSQL, -1, &stmt, nullptr) != SQLITE_OK)
         return false;
 
-    sqlite3_bind_text(stmt, 1, hash.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 2, path.c_str(),-1,SQLITE_TRANSIENT);
-    bool success = sqlite3_step(stmt) == SQLITE_DONE;
+    for (const auto& [hash, path] : this->mem) {
+
+        sqlite3_bind_text(stmt, 1, hash.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(stmt, 2, path.c_str(), -1, SQLITE_TRANSIENT);
+
+        if (sqlite3_step(stmt) != SQLITE_DONE) {
+            sqlite3_finalize(stmt);
+            return false;
+        }
+
+        sqlite3_reset(stmt);
+        sqlite3_clear_bindings(stmt);
+    }
 
     sqlite3_finalize(stmt);
-
-    return success;
+    this->mem.clear();
+    return true;
 }
 
 string indexDB::selectById(string id){
@@ -67,12 +94,9 @@ string indexDB::selectById(string id){
 
 bool indexDB::exists(string& id)
 {
-    const char* sql =
-        "SELECT 1 FROM tree WHERE id = ? LIMIT 1;";
-
     sqlite3_stmt* stmt = nullptr;
 
-    if (sqlite3_prepare_v2(dbIndex, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    if (sqlite3_prepare_v2(dbIndex, existSQL, -1, &stmt, nullptr) != SQLITE_OK)
         return false;
 
     sqlite3_bind_text(stmt, 1, id.c_str(), -1, SQLITE_TRANSIENT);
@@ -99,6 +123,7 @@ indexDB::indexDB(/* args */){
         sqlite3_close(dbIndex);
         dbIndex = nullptr;
     }
+    setindexDB();
 }
 
 indexDB::~indexDB(){
