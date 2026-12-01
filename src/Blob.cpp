@@ -65,17 +65,34 @@ string Blob::blobExistByHash(string hash){
     return "";
 }
 
-bool Blob::getFromBlob(string hash , string filePath ){
+bool Blob::getFromBlob(string hash, string filePath) {
+
     myzlib zl;
+
     string pth = blobExistByHash(hash);
-    if(pth.empty())
+
+    if (pth.empty())
         return false;
 
     ifstream in(pth, ios::binary);
-    ofstream out(filePath,  ios::binary | ios::trunc);
-    zl.decompressFile(in,out);
-    in.close();
-    out.close();
-    return true;
+
+    if (!in.is_open())
+        return false;
+
+    string outputPath = path_utils::addMasterPrefix(filePath);
+
+    ofstream out(outputPath, ios::binary | ios::trunc);
+
+    if (!out.is_open())
+        return false;
+
+    try {
+        zl.decompressFile(in, out);
+    }
+    catch (const std::exception& e) {
+        cerr << "Decompression error: " << e.what() << '\n';
+        return false;
+    }
+    return in.good() || in.eof() ? out.good() : false;
 }
 
